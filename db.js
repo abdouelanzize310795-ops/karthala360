@@ -101,7 +101,7 @@ function seed() {
 
   const settings = {
     whatsapp: process.env.WHATSAPP_NUMBER || '2693565803',
-    email: process.env.CONTACT_EMAIL || 'contact@discovermores.com',
+    email: process.env.CONTACT_EMAIL || 'discovermores@gmail.com',
     delai_reponse: '24 heures',
     // Indicateurs saisis par l'équipe (compteur public) ; les autres sont calculés
     stat_dechets_kg: '', stat_fonds_action: '', stat_derniere_meteo: '', stat_derniere_terrain: '', stat_derniere_decision: '',

@@ -114,7 +114,7 @@ init().then((db) => {
       return info;
     }) };
   }
-  const expediteur = () => process.env.SMTP_FROM || process.env.SMTP_USER || `Discovermores <${settings().email || 'contact@discovermores.com'}>`;
+  const expediteur = () => process.env.SMTP_FROM || process.env.SMTP_USER || `Discovermores <${settings().email || 'discovermores@gmail.com'}>`;
 
   // ---------- Bon de réservation envoyé au client par e-mail ----------
   const emailValide = (e) => /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(String(e || '').trim());

@@ -11,9 +11,19 @@
 window.K360 = {
   endpoint: "",
   whatsapp: "2693565803",
-  email: "contact@discovermores.com",
+  email: "discovermores@gmail.com",
   delaiReponse: "24 heures",
   ia: false,
+  // QR code affiché en fenêtre à l’arrivée sur le site (une fois par visite).
+  // Déposez l’image à cet emplacement ; tant qu’elle n’existe pas, rien ne s’affiche.
+  qrAccueil: "assets/qr-accueil.png",
+  // Espace Data payant : fenêtre d’explication et de paiement avant l’accès.
+  espaceData: {
+    prix: "[À COMPLÉTER : prix, ex. 10 €]",
+    paypal: "",   // lien PayPal.me, ex. "https://paypal.me/discovermores/10"
+    mvola: "[À COMPLÉTER : numéro MVola]",
+    wakati: "[À COMPLÉTER : numéro Wakati]"
+  },
   seuilAction: 500,
   acomptePct: 30,
   tauxKmf: 491.96775,

@@ -1435,4 +1435,60 @@
   }
   var annee = document.querySelector("[data-annee]");
   if (annee) annee.textContent = new Date().getFullYear();
+  /* ---------- Fenêtres : QR à l’arrivée, Espace Data payant ---------- */
+  var RACINE = EN ? "../" : "";
+  function fenetre(html, classe) {
+    var fond = document.createElement("div");
+    fond.className = "k-fenetre-fond";
+    fond.innerHTML = '<div class="k-fenetre ' + (classe || "") + '" role="dialog" aria-modal="true">' +
+      '<button type="button" class="k-fenetre-fermer" aria-label="' + T("Fermer", "Close") + '">×</button>' + html + "</div>";
+    function fermer() { fond.remove(); document.removeEventListener("keydown", echap); }
+    function echap(e) { if (e.key === "Escape") fermer(); }
+    fond.addEventListener("click", function (e) { if (e.target === fond || e.target.closest(".k-fenetre-fermer")) fermer(); });
+    document.addEventListener("keydown", echap);
+    document.body.appendChild(fond);
+    var b = fond.querySelector(".k-fenetre-fermer"); if (b) b.focus();
+    return fond;
+  }
+  // 1. QR code à l’arrivée (une fois par session)
+  (function () {
+    if (!C.qrAccueil) return;
+    try { if (sessionStorage.getItem("k360-qr-vu")) return; } catch (e) {}
+    var img = new Image();
+    img.onload = function () {
+      try { sessionStorage.setItem("k360-qr-vu", "1"); } catch (e) {}
+      fenetre('<p class="k-fenetre-titre">' + T("Scannez-moi", "Scan me") + '</p><img class="k-qr" src="' + img.src + '" alt="QR code Karthala360">', "k-fenetre-qr");
+    };
+    img.src = RACINE + C.qrAccueil;
+  })();
+  // 2. Espace Data : explication + paiement avant l’accès
+  (function () {
+    var D = C.espaceData; if (!D) return;
+    var cible = /(^|\/)(observatoire|gps-tracks)\.html/;
+    function contenu(lien) {
+      var wa = "https://wa.me/" + (C.whatsapp || "") + "?text=" + encodeURIComponent(T("Bonjour, je viens de payer l’accès à l’Espace Data Karthala360. Voici ma preuve de paiement.", "Hello, I have just paid for the Karthala360 Data space. Here is my proof of payment."));
+      return '<p class="k-fenetre-titre">' + T("Espace Data", "Data space") + ' <span class="k-badge">' + T("payant", "paid") + '</span></p>' +
+        '<p>' + T("Traces GPS, profils d’altitude, temps de marche réels et données de terrain du Karthala, pour préparer votre ascension ou votre étude.", "GPS tracks, elevation profiles, real walking times and field data on Mount Karthala, to plan your climb or your study.") + '</p>' +
+        '<p class="k-prix">' + T("Accès : ", "Access: ") + "<b>" + D.prix + "</b></p>" +
+        '<button type="button" class="bouton k-payer">' + T("Payer maintenant", "Pay now") + '</button>' +
+        '<div class="k-moyens" hidden>' +
+          (D.paypal ? '<a class="bouton" href="' + D.paypal + '" target="_blank" rel="noopener">' + T("Payer par carte ou PayPal", "Pay by card or PayPal") + "</a>" : "") +
+          "<p><b>MVola</b> : " + D.mvola + "<br><b>Wakati</b> : " + D.wakati + "</p>" +
+          '<p class="k-petit">' + T("Après le paiement, envoyez la preuve sur WhatsApp : vous recevez votre accès.", "After paying, send the proof on WhatsApp to receive your access.") + "</p>" +
+          '<a class="bouton" href="' + wa + '" target="_blank" rel="noopener">' + T("Envoyer ma preuve de paiement", "Send my proof of payment") + "</a>" +
+        "</div>" +
+        (lien ? '<p class="k-petit"><a href="' + lien + '" data-data-ok>' + T("J’ai déjà mon accès", "I already have access") + "</a></p>" : "");
+    }
+    function ouvrir(lien) {
+      var f = fenetre(contenu(lien), "k-fenetre-data");
+      f.querySelector(".k-payer").addEventListener("click", function () { this.hidden = true; f.querySelector(".k-moyens").hidden = false; });
+    }
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("a[href]");
+      if (!a || a.hasAttribute("data-data-ok")) return;
+      if (!cible.test(a.getAttribute("href")) || cible.test(location.pathname)) return;
+      e.preventDefault(); ouvrir(a.href);
+    });
+    if (cible.test(location.pathname)) ouvrir("");
+  })();
 })();

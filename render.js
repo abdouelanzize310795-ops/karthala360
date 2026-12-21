@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const WHATSAPP_ORIGINE = '2693565803';
-const EMAIL_ORIGINE = 'contact@discovermores.com';
+const EMAIL_ORIGINE = 'discovermores@gmail.com';
 // Adresse prévue à l'origine, écrite dans les pages (liens canoniques, FR/EN, partage, plan du site, QR code)
 const DOMAINE_ORIGINE = 'karthala360.discovermores.com';
 const INSTAGRAM_ORIGINE = 'https://www.instagram.com/discovermores/';
