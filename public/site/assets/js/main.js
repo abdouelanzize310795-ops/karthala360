@@ -1470,15 +1470,29 @@
     };
     img.src = RACINE + C.qrAccueil;
   })();
-  // 2. Espace Data : explication + paiement avant l’accès
+  // 2. Espace Data : paiement, puis accès ouvert par l’équipe après vérification (code personnel)
+  //    Le serveur ne livre les données qu’aux visiteurs dont le paiement est validé (C.espaceData.ok).
   (function () {
-    var D = C.espaceData; if (!D) return;
+    var D = C.espaceData; if (!D || D.ok) return;
     var cible = /(^|\/)(observatoire|gps-tracks)(\.html)?(?=$|[?#])/;
-    function contenu(lien) {
+    function envoyer(url, champs) {
+      return fetch(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(champs).toString() })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.ok = r.ok && j.ok; return j; }); });
+    }
+    function contenu() {
       var wa = "https://wa.me/" + (C.whatsapp || "") + "?text=" + encodeURIComponent(T("Bonjour, je viens de payer l’accès à l’Espace Data Karthala360. Voici ma preuve de paiement.", "Hello, I have just paid for the Karthala360 Data space. Here is my proof of payment."));
       function moyen(nom, sous, val, ic) {
         return '<div class="kd-moyen"><span class="kd-ic">' + ic + '</span><span class="kd-m-txt"><b>' + nom + '</b><small>' + sous + '</small><code>' + val + '</code></span>' +
           '<button type="button" class="kd-copier" data-copier="' + String(val).replace(/"/g, "&quot;") + '">' + T("Copier", "Copy") + '</button></div>';
+      }
+      var moyens = [];
+      if (D.paypal) moyens.push("PayPal");
+      if (D.mvola) moyens.push("MVola");
+      if (D.wakati) moyens.push("Wakati");
+      moyens.push(T("Autre", "Other"));
+      function champ(nom, libelle, type, aide) {
+        return '<label class="kd-champ" style="display:grid;gap:4px;text-align:left;margin:8px 0"><span>' + libelle + '</span>' +
+          '<input name="' + nom + '" type="' + type + '"' + (aide ? ' placeholder="' + aide + '"' : '') + ' style="width:100%"></label>';
       }
       var coche = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
       return '<div class="kq-entete kd-entete"><span class="kd-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l6-9 4 5 3-4 5 8z"/><path d="M4 7h4M4 4h7"/></svg></span>' +
@@ -1492,29 +1506,75 @@
           '<div class="kd-prix"><small>' + T("Accès à l’Espace Data", "Data space access") + '</small><b>' + (D.prix || T("Tarif sur demande", "Price on request")) + '</b></div>' +
           '<button type="button" class="bouton kd-plein k-payer">' + T("Payer maintenant", "Pay now") + ' →</button>' +
           '<div class="k-moyens" hidden>' +
-            '<p class="kd-etape"><span>1</span>' + T("Choisissez votre moyen de paiement", "Choose how to pay") + '</p>' +
+            '<p class="kd-etape"><span>1</span>' + T("Payez avec le moyen de votre choix", "Pay with the method of your choice") + '</p>' +
             (/^https?:\/\//.test(D.paypal || "") ? '<a class="bouton kd-plein" href="' + D.paypal + '" target="_blank" rel="noopener">' + T("Carte bancaire ou PayPal", "Card or PayPal") + '</a>' : D.paypal ? moyen("PayPal", T("Carte ou compte PayPal", "Card or PayPal account"), D.paypal, "P") : '') +
             (D.mvola ? moyen("MVola", T("Paiement mobile", "Mobile payment"), D.mvola, "M") : '') +
             (D.wakati ? moyen("Wakati", T("Paiement mobile", "Mobile payment"), D.wakati, "W") : '') +
             (D.paypal || D.mvola || D.wakati ? '' : '<p class="kd-m-txt">' + T("Écrivez-nous sur WhatsApp pour recevoir les coordonnées de paiement.", "Message us on WhatsApp to get the payment details.") + '</p>') +
-            '<p class="kd-etape"><span>2</span>' + T("Envoyez la preuve, recevez votre accès", "Send the proof, get your access") + '</p>' +
-            '<a class="bouton kd-plein kd-wa" href="' + wa + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z"/></svg>' + T("Envoyer ma preuve sur WhatsApp", "Send my proof on WhatsApp") + '</a>' +
+            '<p class="kd-etape"><span>2</span>' + T("Envoyez votre demande d’accès", "Send your access request") + '</p>' +
+            '<form class="k-demande" novalidate>' +
+              champ("nom", T("Nom et prénom *", "Full name *"), "text") +
+              champ("telephone", T("Numéro WhatsApp", "WhatsApp number"), "tel", "+269 …") +
+              champ("email", T("E-mail (pour recevoir le code)", "Email (to receive the code)"), "email") +
+              '<label class="kd-champ" style="display:grid;gap:4px;text-align:left;margin:8px 0"><span>' + T("Moyen de paiement utilisé", "Payment method used") + '</span><select name="moyen" style="width:100%">' +
+                moyens.map(function (m) { return '<option>' + m + '</option>'; }).join("") + '</select></label>' +
+              champ("reference", T("Référence de la transaction (facultatif)", "Transaction reference (optional)"), "text") +
+              '<input name="site_web" type="text" tabindex="-1" autocomplete="off" hidden>' +
+              '<p class="kd-erreur" role="alert" style="color:#c0392b;margin:6px 0" hidden></p>' +
+              '<button type="submit" class="bouton kd-plein">' + T("Envoyer ma demande", "Send my request") + '</button>' +
+            '</form>' +
+            '<div class="k-demande-ok" hidden><p class="kd-m-txt"><b>' + T("Demande reçue.", "Request received.") + '</b> ' +
+              T("Dès que l’équipe a vérifié votre paiement, vous recevez votre code d’accès personnel (par e-mail ou WhatsApp).", "As soon as the team has checked your payment, you receive your personal access code (by email or WhatsApp).") + '</p>' +
+              '<a class="bouton kd-plein kd-wa" href="' + wa + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z"/></svg>' + T("Envoyer ma preuve sur WhatsApp (plus rapide)", "Send my proof on WhatsApp (faster)") + '</a></div>' +
           '</div>' +
-          (lien ? '<a class="kd-deja" href="' + lien + '" data-data-ok>' + T("J’ai déjà mon accès →", "I already have access →") + '</a>' : '') +
+          '<button type="button" class="kd-deja k-code-ouvrir" style="background:none;border:0;cursor:pointer;text-decoration:underline">' + T("J’ai un code d’accès →", "I have an access code →") + '</button>' +
+          '<form class="k-code" novalidate hidden>' +
+            champ("code", T("Code d’accès", "Access code"), "text", "K360-XXXX-XXXX") +
+            '<p class="kd-erreur" role="alert" style="color:#c0392b;margin:6px 0" hidden></p>' +
+            '<button type="submit" class="bouton kd-plein">' + T("Ouvrir l’Espace Data", "Open the Data space") + '</button>' +
+          '</form>' +
         '</div>';
     }
-    function ouvrir(lien) {
-      var f = fenetre(contenu(lien), "k-fenetre-data");
-      f.querySelector(".k-payer").addEventListener("click", function () { this.hidden = true; f.querySelector(".k-moyens").hidden = false; });
+    function erreur(form, texte) { var e = form.querySelector(".kd-erreur"); e.textContent = texte; e.hidden = !texte; }
+    function ouvrir(lien, modeCode) {
+      var f = fenetre(contenu(), "k-fenetre-data");
+      var payer = f.querySelector(".k-payer"), moyens = f.querySelector(".k-moyens"), formCode = f.querySelector(".k-code"), formDemande = f.querySelector(".k-demande");
+      function voirCode() { formCode.hidden = false; f.querySelector(".k-code-ouvrir").hidden = true; formCode.querySelector("input").focus(); }
+      payer.addEventListener("click", function () { payer.hidden = true; moyens.hidden = false; });
+      f.querySelector(".k-code-ouvrir").addEventListener("click", voirCode);
+      if (modeCode) voirCode();
       f.addEventListener("click", function (e) {
         var c = e.target.closest(".kd-copier"); if (!c) return;
         try { navigator.clipboard.writeText(c.getAttribute("data-copier")); } catch (x) {}
         c.textContent = T("Copié ✓", "Copied ✓"); setTimeout(function () { c.textContent = T("Copier", "Copy"); }, 1600);
       });
+      formDemande.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var d = Object.fromEntries(new FormData(formDemande)); d.langue = EN ? "en" : "fr";
+        if (!d.nom.trim()) return erreur(formDemande, T("Indiquez votre nom.", "Enter your name."));
+        if (!d.telephone.trim() && !d.email.trim()) return erreur(formDemande, T("Indiquez un numéro WhatsApp ou un e-mail pour recevoir votre code.", "Enter a WhatsApp number or an email to receive your code."));
+        var b = formDemande.querySelector("[type=submit]"); b.disabled = true; erreur(formDemande, "");
+        envoyer("/api/data/demande", d).then(function (j) {
+          if (!j.ok) { b.disabled = false; return erreur(formDemande, j.erreur || T("Envoi impossible. Réessayez ou écrivez-nous sur WhatsApp.", "Could not send. Try again or message us on WhatsApp.")); }
+          formDemande.hidden = true; f.querySelector(".k-demande-ok").hidden = false;
+        }).catch(function () { b.disabled = false; erreur(formDemande, T("Pas de connexion. Réessayez.", "No connection. Try again.")); });
+      });
+      formCode.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var code = formCode.querySelector("input").value.trim();
+        if (!code) return erreur(formCode, T("Saisissez votre code.", "Enter your code."));
+        var b = formCode.querySelector("[type=submit]"); b.disabled = true; erreur(formCode, "");
+        envoyer("/api/data/code", { code: code }).then(function (j) {
+          if (!j.ok) { b.disabled = false; return erreur(formCode, j.erreur || T("Code refusé.", "Code refused.")); }
+          if (lien) location.href = lien; else location.reload();
+        }).catch(function () { b.disabled = false; erreur(formCode, T("Pas de connexion. Réessayez.", "No connection. Try again.")); });
+      });
     }
     document.addEventListener("click", function (e) {
+      var bouton = e.target.closest && e.target.closest(".k-data-ouvrir");
+      if (bouton) { e.preventDefault(); return ouvrir("", bouton.hasAttribute("data-code")); }
       var a = e.target.closest && e.target.closest("a[href]");
-      if (!a || a.hasAttribute("data-data-ok")) return;
+      if (!a) return;
       if (!cible.test(a.getAttribute("href")) || cible.test(location.pathname)) return;
       e.preventDefault(); ouvrir(a.href);
     });
