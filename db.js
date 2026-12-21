@@ -196,7 +196,7 @@ const PRODUITS_V2 = [
 const SETTINGS_V2 = {
   paiement_virement: '', paiement_paypal: '', paiement_mvola: '', paiement_wakati: '',
   acompte_pct: '30', seuil_action: '500', fonds_ajustement: '0',
-  tarif_agenda_evenement: '', tarif_agenda_semaine: '', tarif_datapro_rapport: '', tarif_datapro_abonnement: '',
+  tarif_agenda_evenement: '', tarif_agenda_semaine: '', tarif_datapro_rapport: '', tarif_datapro_abonnement: '', espace_data_prix: '',
   assurance_contrat: '', alerte_niveau: '', alerte_message: '', alerte_date: '', alerte_source: '', mesure_outil: '', mesure_id: '', notif_email: '',
   site_url: process.env.SITE_URL || '', envoi_auto_bon: '1', style_site: 'clarte', lien_instagram: '', lien_facebook: '',
 };
