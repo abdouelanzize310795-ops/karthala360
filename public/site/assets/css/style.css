@@ -1172,8 +1172,26 @@ footer a:not(.bouton):not(.marque),.aujourdhui a,.une-actions a:not(.bouton),.li
 .k-fenetre .bouton{display:block;text-align:center;margin:.6rem 0}
 .k-fenetre-fermer{position:absolute;top:.4rem;right:.6rem;border:0;background:none;font-size:1.7rem;line-height:1;cursor:pointer;color:inherit}
 .k-fenetre-titre{font-family:var(--titre);font-size:1.35rem;font-weight:600;margin-top:0!important}
-.k-fenetre-qr{text-align:center;max-width:20rem}
-.k-qr{width:100%;max-width:15rem;height:auto;border-radius:var(--r-petit);background:#fff;padding:.5rem}
+@keyframes kq-entree{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
+.k-fenetre-fond{backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.k-fenetre-qr{padding:0;max-width:21rem;overflow:hidden;text-align:center;animation:kq-entree .35s ease-out}
+.k-fenetre-qr .k-fenetre-fermer{color:#fff;top:.55rem;right:.75rem;z-index:2}
+.kq-entete{background:var(--degrade);color:#fff;padding:1.5rem 1rem 2.6rem;display:flex;flex-direction:column;gap:.15rem}
+.kq-marque{font-family:var(--titre);font-size:1.5rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.kq-marque b{opacity:.75}
+.kq-sous{font-size:.82rem;opacity:.85}
+.kq-corps{padding:0 1.4rem 1.4rem;margin-top:-1.6rem;position:relative}
+.kq-titre{display:inline-block;background:var(--surface);border-radius:99px;padding:.45rem 1.2rem;box-shadow:var(--ombre);font-family:var(--titre);font-weight:700;font-size:1.15rem;margin:0 0 .4rem!important}
+.kq-texte{font-size:.92rem;color:var(--texte-doux);margin:.4rem 0 1rem!important}
+.kq-cadre{position:relative;display:inline-block;padding:.9rem;background:#fff;border-radius:var(--r-moyen);box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.kq-cadre img{display:block;width:12.5rem;height:12.5rem;object-fit:contain}
+.kq-cadre span{position:absolute;width:1.6rem;height:1.6rem;border:4px solid var(--foret)}
+.kq-cadre span:nth-child(1){top:-4px;left:-4px;border-right:0;border-bottom:0;border-top-left-radius:12px}
+.kq-cadre span:nth-child(2){top:-4px;right:-4px;border-left:0;border-bottom:0;border-top-right-radius:12px}
+.kq-cadre span:nth-child(3){bottom:-4px;left:-4px;border-right:0;border-top:0;border-bottom-left-radius:12px}
+.kq-cadre span:nth-child(4){bottom:-4px;right:-4px;border-left:0;border-top:0;border-bottom-right-radius:12px}
+.kq-pied{font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--texte-doux);margin:1rem 0 .2rem!important}
 .k-badge{font-size:.75rem;vertical-align:middle;background:var(--ambre);color:#1a1a1a;border-radius:99px;padding:.15rem .55rem}
 .k-prix{font-size:1.1rem}
 .k-petit{font-size:.88rem;color:var(--texte-doux)}
+.kq-continuer{width:100%;margin-top:.9rem!important}

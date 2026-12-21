@@ -1457,7 +1457,16 @@
     var img = new Image();
     img.onload = function () {
       try { sessionStorage.setItem("k360-qr-vu", "1"); } catch (e) {}
-      fenetre('<p class="k-fenetre-titre">' + T("Scannez-moi", "Scan me") + '</p><img class="k-qr" src="' + img.src + '" alt="QR code Karthala360">', "k-fenetre-qr");
+      fenetre(
+        '<div class="kq-entete"><span class="kq-marque">Karthala<b>360</b></span><span class="kq-sous">' + T("par Discovermores", "by Discovermores") + '</span></div>' +
+        '<div class="kq-corps">' +
+          '<p class="kq-titre">' + T("Scannez &amp; partez", "Scan &amp; go") + '</p>' +
+          '<p class="kq-texte">' + T("Ouvrez l’appareil photo de votre téléphone et visez le code.", "Open your phone camera and point it at the code.") + '</p>' +
+          '<div class="kq-cadre"><span></span><span></span><span></span><span></span><img src="' + img.src + '" alt="QR code Karthala360"></div>' +
+          '<p class="kq-pied">▲ ' + T("Volcan Karthala · Grande Comore", "Mount Karthala · Grande Comore") + '</p>' +
+          '<button type="button" class="bouton kq-continuer">' + T("Continuer vers le site", "Continue to the site") + '</button>' +
+        '</div>', "k-fenetre-qr");
+      var bc = document.querySelector(".kq-continuer"); if (bc) bc.addEventListener("click", function () { var f = document.querySelector(".k-fenetre-fond"); if (f) f.remove(); });
     };
     img.src = RACINE + C.qrAccueil;
   })();
