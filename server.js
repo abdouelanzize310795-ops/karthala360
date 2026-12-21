@@ -36,7 +36,7 @@ const RES_STATUS = ['nouvelle', 'confirmée', 'acompte payé', 'payée', 'termin
 const STATUTS_PAYES = "('acompte payé','payée','terminée')";
 const SETTINGS_AUTORISES = new Set(['whatsapp', 'email', 'delai_reponse', 'paiement_virement', 'paiement_paypal', 'paiement_mvola', 'paiement_wakati',
   'acompte_pct', 'seuil_action', 'fonds_ajustement', 'tarif_agenda_evenement', 'tarif_agenda_semaine', 'tarif_datapro_rapport', 'tarif_datapro_abonnement',
-  'assurance_contrat', 'alerte_niveau', 'alerte_message', 'alerte_date', 'alerte_source', 'mesure_outil', 'mesure_id', 'notif_email', 'site_url', 'lien_instagram', 'lien_facebook', 'envoi_auto_bon', 'style_site']);
+  'assurance_contrat', 'alerte_niveau', 'alerte_message', 'alerte_date', 'alerte_source', 'mesure_outil', 'mesure_id', 'notif_email', 'site_url', 'lien_instagram', 'lien_facebook', 'envoi_auto_bon', 'style_site', 'espace_data_prix']);
 // Pages dont le texte contient des prix calculés à partir des tarifs (à relire après un changement de tarif)
 const PAGES_PRIX = ['index.html', 'formules.html', 'reservation.html', 'cgv.html', 'impact.html', 'en/index.html', 'en/tours.html', 'en/book.html', 'en/terms.html', 'en/preserve.html', 'assets/data/connaissance-fr.json', 'assets/data/connaissance-en.json'];
 
@@ -114,7 +114,7 @@ init().then((db) => {
       return info;
     }) };
   }
-  const expediteur = () => process.env.SMTP_FROM || process.env.SMTP_USER || `Discovermores <${settings().email || 'contact@discovermores.com'}>`;
+  const expediteur = () => process.env.SMTP_FROM || process.env.SMTP_USER || `Discovermores <${settings().email || 'discovermores@gmail.com'}>`;
 
   // ---------- Bon de réservation envoyé au client par e-mail ----------
   const emailValide = (e) => /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(String(e || '').trim());
@@ -611,6 +611,7 @@ ${contexte ? '\nPassages du site :\n' + contexte : ''}`;
       .replace(/ia:\s*(true|false)/, `ia: ${!!process.env.ANTHROPIC_API_KEY}`)
       .replace(/seuilAction:\s*[\d.]+/, `seuilAction: ${Number(s.seuil_action) || 500}`)
       .replace(/acomptePct:\s*[\d.]+/, `acomptePct: ${Number(s.acompte_pct) || 30}`)
+      .replace(/espaceData:\s*\{[^}]*\},/, `espaceData: ${JSON.stringify({ prix: s.espace_data_prix || '', paypal: s.paiement_paypal || '', mvola: s.paiement_mvola || '', wakati: s.paiement_wakati || '' })},`)
       .replace(/formules:\s*\[[\s\S]*\]\s*\n\};?\s*$/, `formules: ${JSON.stringify(liste, null, 2)}\n};\n`);
     res.type('application/javascript').setHeader('Cache-Control', 'no-cache');
     res.send(js);

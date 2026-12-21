@@ -1435,4 +1435,89 @@
   }
   var annee = document.querySelector("[data-annee]");
   if (annee) annee.textContent = new Date().getFullYear();
+  /* ---------- Fenêtres : QR à l’arrivée, Espace Data payant ---------- */
+  var RACINE = EN ? "../" : "";
+  function fenetre(html, classe) {
+    var fond = document.createElement("div");
+    fond.className = "k-fenetre-fond";
+    fond.innerHTML = '<div class="k-fenetre ' + (classe || "") + '" role="dialog" aria-modal="true">' +
+      '<button type="button" class="k-fenetre-fermer" aria-label="' + T("Fermer", "Close") + '">×</button>' + html + "</div>";
+    function fermer() { fond.remove(); document.removeEventListener("keydown", echap); }
+    function echap(e) { if (e.key === "Escape") fermer(); }
+    fond.addEventListener("click", function (e) { if (e.target === fond || e.target.closest(".k-fenetre-fermer")) fermer(); });
+    document.addEventListener("keydown", echap);
+    document.body.appendChild(fond);
+    var b = fond.querySelector(".k-fenetre-fermer"); if (b) b.focus();
+    return fond;
+  }
+  // 1. QR code à l’arrivée (une fois par session)
+  (function () {
+    if (!C.qrAccueil) return;
+    try { if (sessionStorage.getItem("k360-qr-vu")) return; } catch (e) {}
+    var img = new Image();
+    img.onload = function () {
+      try { sessionStorage.setItem("k360-qr-vu", "1"); } catch (e) {}
+      fenetre(
+        '<div class="kq-entete"><span class="kq-marque">Karthala<b>360</b></span><span class="kq-sous">' + T("par Discovermores", "by Discovermores") + '</span></div>' +
+        '<div class="kq-corps">' +
+          '<p class="kq-titre">' + T("Scannez &amp; partez", "Scan &amp; go") + '</p>' +
+          '<p class="kq-texte">' + T("Ouvrez l’appareil photo de votre téléphone et visez le code.", "Open your phone camera and point it at the code.") + '</p>' +
+          '<div class="kq-cadre"><span></span><span></span><span></span><span></span><img src="' + img.src + '" alt="QR code Karthala360"></div>' +
+          '<p class="kq-pied">▲ ' + T("Volcan Karthala · Grande Comore", "Mount Karthala · Grande Comore") + '</p>' +
+          '<button type="button" class="bouton kq-continuer">' + T("Continuer vers le site", "Continue to the site") + '</button>' +
+        '</div>', "k-fenetre-qr");
+      var bc = document.querySelector(".kq-continuer"); if (bc) bc.addEventListener("click", function () { var f = document.querySelector(".k-fenetre-fond"); if (f) f.remove(); });
+    };
+    img.src = RACINE + C.qrAccueil;
+  })();
+  // 2. Espace Data : explication + paiement avant l’accès
+  (function () {
+    var D = C.espaceData; if (!D) return;
+    var cible = /(^|\/)(observatoire|gps-tracks)(\.html)?(?=$|[?#])/;
+    function contenu(lien) {
+      var wa = "https://wa.me/" + (C.whatsapp || "") + "?text=" + encodeURIComponent(T("Bonjour, je viens de payer l’accès à l’Espace Data Karthala360. Voici ma preuve de paiement.", "Hello, I have just paid for the Karthala360 Data space. Here is my proof of payment."));
+      function moyen(nom, sous, val, ic) {
+        return '<div class="kd-moyen"><span class="kd-ic">' + ic + '</span><span class="kd-m-txt"><b>' + nom + '</b><small>' + sous + '</small><code>' + val + '</code></span>' +
+          '<button type="button" class="kd-copier" data-copier="' + String(val).replace(/"/g, "&quot;") + '">' + T("Copier", "Copy") + '</button></div>';
+      }
+      var coche = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+      return '<div class="kq-entete kd-entete"><span class="kd-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l6-9 4 5 3-4 5 8z"/><path d="M4 7h4M4 4h7"/></svg></span>' +
+          '<span class="kq-marque">' + T("Espace Data", "Data space") + '</span><span class="kd-badge">★ ' + T("Accès premium", "Premium access") + '</span></div>' +
+        '<div class="kd-corps">' +
+          '<ul class="kd-liste">' +
+            '<li>' + coche + T("Traces GPS des 4 formules", "GPS tracks of the 4 tours") + '</li>' +
+            '<li>' + coche + T("Profils d’altitude et temps de marche réels", "Elevation profiles and real walking times") + '</li>' +
+            '<li>' + coche + T("Données de terrain pour votre ascension ou votre étude", "Field data for your climb or your study") + '</li>' +
+          '</ul>' +
+          '<div class="kd-prix"><small>' + T("Accès à l’Espace Data", "Data space access") + '</small><b>' + (D.prix || T("Tarif sur demande", "Price on request")) + '</b></div>' +
+          '<button type="button" class="bouton kd-plein k-payer">' + T("Payer maintenant", "Pay now") + ' →</button>' +
+          '<div class="k-moyens" hidden>' +
+            '<p class="kd-etape"><span>1</span>' + T("Choisissez votre moyen de paiement", "Choose how to pay") + '</p>' +
+            (/^https?:\/\//.test(D.paypal || "") ? '<a class="bouton kd-plein" href="' + D.paypal + '" target="_blank" rel="noopener">' + T("Carte bancaire ou PayPal", "Card or PayPal") + '</a>' : D.paypal ? moyen("PayPal", T("Carte ou compte PayPal", "Card or PayPal account"), D.paypal, "P") : '') +
+            (D.mvola ? moyen("MVola", T("Paiement mobile", "Mobile payment"), D.mvola, "M") : '') +
+            (D.wakati ? moyen("Wakati", T("Paiement mobile", "Mobile payment"), D.wakati, "W") : '') +
+            (D.paypal || D.mvola || D.wakati ? '' : '<p class="kd-m-txt">' + T("Écrivez-nous sur WhatsApp pour recevoir les coordonnées de paiement.", "Message us on WhatsApp to get the payment details.") + '</p>') +
+            '<p class="kd-etape"><span>2</span>' + T("Envoyez la preuve, recevez votre accès", "Send the proof, get your access") + '</p>' +
+            '<a class="bouton kd-plein kd-wa" href="' + wa + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z"/></svg>' + T("Envoyer ma preuve sur WhatsApp", "Send my proof on WhatsApp") + '</a>' +
+          '</div>' +
+          (lien ? '<a class="kd-deja" href="' + lien + '" data-data-ok>' + T("J’ai déjà mon accès →", "I already have access →") + '</a>' : '') +
+        '</div>';
+    }
+    function ouvrir(lien) {
+      var f = fenetre(contenu(lien), "k-fenetre-data");
+      f.querySelector(".k-payer").addEventListener("click", function () { this.hidden = true; f.querySelector(".k-moyens").hidden = false; });
+      f.addEventListener("click", function (e) {
+        var c = e.target.closest(".kd-copier"); if (!c) return;
+        try { navigator.clipboard.writeText(c.getAttribute("data-copier")); } catch (x) {}
+        c.textContent = T("Copié ✓", "Copied ✓"); setTimeout(function () { c.textContent = T("Copier", "Copy"); }, 1600);
+      });
+    }
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("a[href]");
+      if (!a || a.hasAttribute("data-data-ok")) return;
+      if (!cible.test(a.getAttribute("href")) || cible.test(location.pathname)) return;
+      e.preventDefault(); ouvrir(a.href);
+    });
+    if (cible.test(location.pathname)) ouvrir("");
+  })();
 })();

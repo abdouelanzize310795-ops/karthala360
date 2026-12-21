@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const WHATSAPP_ORIGINE = '2693565803';
-const EMAIL_ORIGINE = 'contact@discovermores.com';
+const EMAIL_ORIGINE = 'discovermores@gmail.com';
 // Adresse prévue à l'origine, écrite dans les pages (liens canoniques, FR/EN, partage, plan du site, QR code)
 const DOMAINE_ORIGINE = 'karthala360.discovermores.com';
 const INSTAGRAM_ORIGINE = 'https://www.instagram.com/discovermores/';
@@ -452,16 +452,18 @@ function creer(SITE, db) {
     return html.replace(/(<body[^>]*>)/i, `$1${bandeau}`);
   }
 
-  // Menu principal, le même sur toutes les pages : Expériences · Préparer · Le Karthala · Espace Data · Contact · EN · Réserver.
-  // Les autres rubriques (Préserver, Agenda, Observatoire, Partenaires, Boutique, Paiement…) sont dans le pied de page.
+  // Menu principal, le même sur toutes les pages : Formules · Préparer · Le Karthala · Espace Data · Boutique · Contact · EN · Réserver.
+  // Les autres rubriques (Préserver, Agenda, Observatoire, Partenaires, Paiement…) sont dans le pied de page.
   const MENU = {
-    fr: [['formules.html', 'Expériences', ['formules.html', 'zero-effort.html', 'soft-trek.html', 'bivouac.html', 'karthala-sportif.html']], ['preparer.html', 'Préparer', ['preparer.html']],
+    fr: [['formules.html', 'Formules', ['formules.html', 'zero-effort.html', 'soft-trek.html', 'bivouac.html', 'karthala-sportif.html']], ['preparer.html', 'Préparer', ['preparer.html']],
       ['decouvrir.html', 'Le Karthala', ['decouvrir.html', 'volcan-eruptions.html', 'faune-flore.html', 'recits-legendes.html', 'galerie.html', 'ascension.html']],
       ['observatoire.html', 'Espace Data', ['observatoire.html'], 'nav-cle'],
+      ['boutique.html', 'Boutique', ['boutique.html']],
       ['contact.html', 'Contact', ['contact.html']]],
-    en: [['tours.html', 'Experiences', ['en/tours.html', 'en/zero-effort.html', 'en/soft-trek.html', 'en/bivouac.html', 'en/karthala-sportif.html']], ['prepare.html', 'Prepare', ['en/prepare.html']],
+    en: [['tours.html', 'Tours', ['en/tours.html', 'en/zero-effort.html', 'en/soft-trek.html', 'en/bivouac.html', 'en/karthala-sportif.html']], ['prepare.html', 'Prepare', ['en/prepare.html']],
       ['volcano.html', 'Mount Karthala', ['en/volcano.html', 'en/volcano-eruptions.html', 'en/wildlife-plants.html', 'en/stories-legends.html', 'en/gallery.html', 'en/ascent.html']],
       ['gps-tracks.html', 'Data space', ['en/gps-tracks.html'], 'nav-cle'],
+      ['shop.html', 'Shop', ['en/shop.html']],
       ['contact.html', 'Contact', ['en/contact.html']]],
   };
   function menu(html, rel, en) {

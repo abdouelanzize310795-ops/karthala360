@@ -631,6 +631,8 @@
       ${bloc('Coordonnées de paiement', 'Affichées sur la page Paiement (français et anglais) à la place de « À COMPLÉTER ».', [
         ['paiement_virement', 'Virement : titulaire, banque, IBAN, BIC', 'textarea'], ['paiement_paypal', 'PayPal : adresse ou lien PayPal.me'],
         ['paiement_mvola', 'MVola : numéro et nom du compte'], ['paiement_wakati', 'Wakati : numéro et nom du compte'], ['acompte_pct', 'Acompte demandé (%)']])}
+      ${bloc('Espace Data (payant)', 'Prix affiché dans la fenêtre qui s\'ouvre quand un visiteur veut accéder à l\'Espace Data. Les moyens de paiement proposés sont ceux du bloc « Coordonnées de paiement » ci-dessus (PayPal, MVola, Wakati).', [
+        ['espace_data_prix', 'Prix d\'accès (ex. 10 € ou 5 000 KMF)']])}
       ${bloc('Fonds d\'action environnementale', 'Calculé à partir des contributions des réservations payées. Ajustement : dons ou dépenses saisis à la main (négatif pour une dépense).', [
         ['seuil_action', 'Palier déclenchant une action (€)'], ['fonds_ajustement', 'Ajustement manuel (€)']])}
       ${bloc('Textes à compléter du site', '', [

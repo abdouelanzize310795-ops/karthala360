@@ -108,7 +108,7 @@ SMTP_HOST=smtp.exemple.com
 SMTP_PORT=587
 SMTP_USER=identifiant
 SMTP_PASS=mot-de-passe
-SMTP_FROM=Discovermores <contact@discovermores.com>
+SMTP_FROM=Discovermores <discovermores@gmail.com>
 ```
 Sans ces réglages, rien ne part et la réservation l'indique. Pour un essai sans compte : `EMAIL_FICHIERS=./emails-test`
 (les e-mails sont écrits dans ce dossier au lieu d'être envoyés).
