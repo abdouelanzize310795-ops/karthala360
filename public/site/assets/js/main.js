@@ -1476,21 +1476,40 @@
     var cible = /(^|\/)(observatoire|gps-tracks)\.html/;
     function contenu(lien) {
       var wa = "https://wa.me/" + (C.whatsapp || "") + "?text=" + encodeURIComponent(T("Bonjour, je viens de payer l’accès à l’Espace Data Karthala360. Voici ma preuve de paiement.", "Hello, I have just paid for the Karthala360 Data space. Here is my proof of payment."));
-      return '<p class="k-fenetre-titre">' + T("Espace Data", "Data space") + ' <span class="k-badge">' + T("payant", "paid") + '</span></p>' +
-        '<p>' + T("Traces GPS, profils d’altitude, temps de marche réels et données de terrain du Karthala, pour préparer votre ascension ou votre étude.", "GPS tracks, elevation profiles, real walking times and field data on Mount Karthala, to plan your climb or your study.") + '</p>' +
-        '<p class="k-prix">' + T("Accès : ", "Access: ") + "<b>" + D.prix + "</b></p>" +
-        '<button type="button" class="bouton k-payer">' + T("Payer maintenant", "Pay now") + '</button>' +
-        '<div class="k-moyens" hidden>' +
-          (D.paypal ? '<a class="bouton" href="' + D.paypal + '" target="_blank" rel="noopener">' + T("Payer par carte ou PayPal", "Pay by card or PayPal") + "</a>" : "") +
-          "<p><b>MVola</b> : " + D.mvola + "<br><b>Wakati</b> : " + D.wakati + "</p>" +
-          '<p class="k-petit">' + T("Après le paiement, envoyez la preuve sur WhatsApp : vous recevez votre accès.", "After paying, send the proof on WhatsApp to receive your access.") + "</p>" +
-          '<a class="bouton" href="' + wa + '" target="_blank" rel="noopener">' + T("Envoyer ma preuve de paiement", "Send my proof of payment") + "</a>" +
-        "</div>" +
-        (lien ? '<p class="k-petit"><a href="' + lien + '" data-data-ok>' + T("J’ai déjà mon accès", "I already have access") + "</a></p>" : "");
+      function moyen(nom, sous, val, ic) {
+        return '<div class="kd-moyen"><span class="kd-ic">' + ic + '</span><span class="kd-m-txt"><b>' + nom + '</b><small>' + sous + '</small><code>' + val + '</code></span>' +
+          '<button type="button" class="kd-copier" data-copier="' + String(val).replace(/"/g, "&quot;") + '">' + T("Copier", "Copy") + '</button></div>';
+      }
+      var coche = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+      return '<div class="kq-entete kd-entete"><span class="kd-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l6-9 4 5 3-4 5 8z"/><path d="M4 7h4M4 4h7"/></svg></span>' +
+          '<span class="kq-marque">' + T("Espace Data", "Data space") + '</span><span class="kd-badge">★ ' + T("Accès premium", "Premium access") + '</span></div>' +
+        '<div class="kd-corps">' +
+          '<ul class="kd-liste">' +
+            '<li>' + coche + T("Traces GPS des 4 formules", "GPS tracks of the 4 tours") + '</li>' +
+            '<li>' + coche + T("Profils d’altitude et temps de marche réels", "Elevation profiles and real walking times") + '</li>' +
+            '<li>' + coche + T("Données de terrain pour votre ascension ou votre étude", "Field data for your climb or your study") + '</li>' +
+          '</ul>' +
+          '<div class="kd-prix"><small>' + T("Accès à l’Espace Data", "Data space access") + '</small><b>' + D.prix + '</b></div>' +
+          '<button type="button" class="bouton kd-plein k-payer">' + T("Payer maintenant", "Pay now") + ' →</button>' +
+          '<div class="k-moyens" hidden>' +
+            '<p class="kd-etape"><span>1</span>' + T("Choisissez votre moyen de paiement", "Choose how to pay") + '</p>' +
+            (D.paypal ? '<a class="bouton kd-plein" href="' + D.paypal + '" target="_blank" rel="noopener">' + T("Carte bancaire ou PayPal", "Card or PayPal") + '</a>' : '') +
+            moyen("MVola", T("Paiement mobile", "Mobile payment"), D.mvola, "M") +
+            moyen("Wakati", T("Paiement mobile", "Mobile payment"), D.wakati, "W") +
+            '<p class="kd-etape"><span>2</span>' + T("Envoyez la preuve, recevez votre accès", "Send the proof, get your access") + '</p>' +
+            '<a class="bouton kd-plein kd-wa" href="' + wa + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z"/></svg>' + T("Envoyer ma preuve sur WhatsApp", "Send my proof on WhatsApp") + '</a>' +
+          '</div>' +
+          (lien ? '<a class="kd-deja" href="' + lien + '" data-data-ok>' + T("J’ai déjà mon accès →", "I already have access →") + '</a>' : '') +
+        '</div>';
     }
     function ouvrir(lien) {
       var f = fenetre(contenu(lien), "k-fenetre-data");
       f.querySelector(".k-payer").addEventListener("click", function () { this.hidden = true; f.querySelector(".k-moyens").hidden = false; });
+      f.addEventListener("click", function (e) {
+        var c = e.target.closest(".kd-copier"); if (!c) return;
+        try { navigator.clipboard.writeText(c.getAttribute("data-copier")); } catch (x) {}
+        c.textContent = T("Copié ✓", "Copied ✓"); setTimeout(function () { c.textContent = T("Copier", "Copy"); }, 1600);
+      });
     }
     document.addEventListener("click", function (e) {
       var a = e.target.closest && e.target.closest("a[href]");
