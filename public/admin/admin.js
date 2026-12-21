@@ -60,11 +60,16 @@
     photos: { title: 'Galerie — photos ajoutées', cols: ['fichier', 'legende', 'ordre', 'publie'], fields: [
       ['fichier', 'Photo', 'image'], ['legende', 'Légende FR'], ['legende_en', 'Légende EN'], ['ordre', 'Ordre', 'number'], ['publie', 'Affichée sur le site', 'bool']] },
   };
+  CRUD.acces_data = { title: 'Espace Data — accès', cols: ['created_at', 'nom', 'telephone', 'moyen', 'reference', 'statut', 'code', 'expire_le', 'code_envoye_info'], fields: [
+    ['nom', 'Nom'], ['telephone', 'Téléphone / WhatsApp'], ['email', 'E-mail (le code y est envoyé à la validation)'],
+    ['moyen', 'Moyen de paiement', ['MVola', 'Wakati', 'PayPal', 'Virement', 'Espèces', 'Autre']], ['reference', 'Référence de la transaction'], ['montant', 'Montant payé'],
+    ['statut', 'Statut', [['en attente', 'En attente : paiement à vérifier'], ['validé', 'Validé : paiement reçu, accès ouvert'], ['refusé', 'Refusé : paiement non reçu'], ['révoqué', 'Révoqué : accès coupé']]],
+    ['expire_le', 'Fin de l\'accès (vide = durée des Paramètres)', 'date'], ['langue', 'Langue du client', [['fr', 'Français'], ['en', 'Anglais']]], ['note', 'Note interne', 'textarea']] };
   const FORMS = { retour: 'Retours d\'expérience', contact: 'Messages de contact', enregistrement: 'Fiches participants', groupe: 'Groupes / classes' };
 
   const NAV = [
     ['—', 'Pilotage'], ['dashboard', 'Tableau de bord'], ['rapports', 'Rapports'],
-    ['—', 'Activité'], ['reservations', 'Réservations'], ['sorties', 'Sorties & fiches guide'], ['commandes', 'Commandes boutique'],
+    ['—', 'Activité'], ['reservations', 'Réservations'], ['sorties', 'Sorties & fiches guide'], ['commandes', 'Commandes boutique'], ['acces_data', 'Espace Data — accès'],
     ['—', 'Reçu du site'], ...Object.entries(FORMS).map(([k, l]) => ['f-' + k, l]), ['questions', 'Questions à K269'],
     ['—', 'Contenus du site'], ['tarifs', 'Tarifs des formules'], ['produits', 'Boutique — produits'], ['evenements'], ['avis'], ['savoirs'], ['partenaires'], ['photos', 'Galerie'],
     ['—', 'Réglages'], ['liens', 'Liens du site'], ['settings', 'Paramètres & paiements'], ['users', 'Utilisateurs'], ['journal', 'Journal d\'activité'],
@@ -144,7 +149,7 @@
     const arg = decodeURIComponent(location.hash.slice(1).split('/')[1] || '');
     let s;
     try { s = await api('/admin/stats'); } catch { return; }
-    const badge = { reservations: s.reservations_new, avis: s.avis_a_valider, questions: s.questions_sans_reponse, sorties: s.sorties_sans_fiche, commandes: s.commandes_new };
+    const badge = { reservations: s.reservations_new, avis: s.avis_a_valider, questions: s.questions_sans_reponse, sorties: s.sorties_sans_fiche, commandes: s.commandes_new, acces_data: s.acces_data_attente };
     $('#root').innerHTML = `<div class="layout"><aside id="side"><div class="poignee" id="poignee" title="Glisser pour élargir ou rétrécir le menu (double-clic : taille normale)"></div>
       <div class="menu-tete"><h1>KARTHALA<b>360</b></h1><button class="reduire" id="red" title="Réduire le menu" aria-label="Réduire le menu">«</button></div>
       ${NAV.filter(([k]) => (k !== 'users' && k !== 'journal') || me.role === 'admin').map(([k, l]) => k === '—' ? `<div class="nav-titre">${l}</div>` : `<a href="#${k}" class="${k === page ? 'on' : ''}">${l || CRUD[k].title}${badge[k] ? `<span class="pill">${badge[k]}</span>` : ''}</a>`).join('')}
@@ -500,11 +505,12 @@
       commandes: 'Les commandes passées avec le panier du site arrivent ici avec leur référence (B…). Celles reçues sur WhatsApp peuvent être ajoutées à la main. Une commande annulée remet ses articles en stock.',
       partenaires: 'Rubrique « Avec le soutien de » : logos du pied de page, sur toutes les pages. Les deux autres rubriques remplacent les emplacements vides de la page Partenaires et de la section « Ils nous font confiance » de l’accueil. Logo conseillé : PNG ou SVG sur fond transparent ou blanc.',
       photos: 'Les photos publiées apparaissent en tête de la galerie, dans une rubrique « Dernières photos ».',
+      acces_data: 'L\'Espace Data reste fermé tant qu\'un paiement n\'est pas validé ici. Les demandes envoyées depuis la fenêtre de paiement du site arrivent « en attente ». Vérifiez le paiement (MVola, Wakati, PayPal…), puis passez la demande à « validé » : un code d\'accès est créé et envoyé par e-mail si le client en a donné un ; sinon, envoyez-le avec le bouton WhatsApp. « Révoqué » ou « refusé » ferme l\'accès aussitôt. Un paiement reçu sur WhatsApp peut être ajouté à la main.',
     }[name];
-    const titre = (c) => (c === 'created_at' ? 'Date' : c === 'confirmation_info' ? 'E-mail au client' : c === 'nom' && name === 'produits' ? 'Nom' : def.fields.find((f) => f[0] === c)?.[1] || c);
+    const titre = (c) => (c === 'created_at' ? 'Date' : c === 'confirmation_info' ? 'E-mail au client' : c === 'code' ? 'Code d\'accès' : c === 'code_envoye_info' ? 'Envoi du code' : c === 'expire_le' ? 'Fin de l\'accès' : c === 'nom' && name === 'produits' ? 'Nom' : def.fields.find((f) => f[0] === c)?.[1] || c);
     v.innerHTML = `<h2>${def.title}</h2><div class="bar">${aide ? `<span class="mu">${aide}</span>` : ''}<span class="sp"></span><button class="b-p" id="add">+ Ajouter</button></div>
       <div class="panel"><table><tr>${def.cols.map((c) => `<th>${esc(titre(c))}</th>`).join('')}<th></th></tr>
-      ${rows.map((r) => `<tr>${def.cols.map((c) => `<td>${c === 'nom' && r.origine && name !== 'produits' ? '★ ' : ''}${cell(r, c)}</td>`).join('')}<td style="white-space:nowrap">${name === 'sorties' ? `<a class="b b-sm" href="#sorties/${r.id}">Fiche & liste</a> <a class="b b-sm" href="/api/admin/pdf/sortie/${r.id}" target="_blank" rel="noopener">📄 PDF</a> ` : ''}${name === 'produits' ? `<a class="b b-sm" href="/boutique#${esc(r.code)}" target="_blank">Voir</a> ` : ''}<button class="b-sm" data-ed="${r.id}">Modifier</button>${r.origine && name !== 'produits' ? '' : ` <button class="b-sm b-d" data-del="${r.id}">✕</button>`}</td></tr>`).join('') || `<tr><td colspan="9" class="mu">Rien pour l'instant</td></tr>`}</table></div>`;
+      ${rows.map((r) => `<tr>${def.cols.map((c) => `<td>${c === 'nom' && r.origine && name !== 'produits' ? '★ ' : ''}${cell(r, c)}</td>`).join('')}<td style="white-space:nowrap">${name === 'sorties' ? `<a class="b b-sm" href="#sorties/${r.id}">Fiche & liste</a> <a class="b b-sm" href="/api/admin/pdf/sortie/${r.id}" target="_blank" rel="noopener">📄 PDF</a> ` : ''}${name === 'produits' ? `<a class="b b-sm" href="/boutique#${esc(r.code)}" target="_blank">Voir</a> ` : ''}${name === 'acces_data' && r.code && r.statut === 'validé' && r.telephone ? `<a class="b b-sm" href="${wa(r.telephone)}?text=${encodeURIComponent((r.langue === 'en' ? `Hello ${r.nom}, your payment is confirmed. Your Karthala360 Data space access code: ${r.code} — open ${location.origin}/en/gps-tracks and choose « I have an access code ».` : `Bonjour ${r.nom}, votre paiement est validé. Votre code d'accès à l'Espace Data Karthala360 : ${r.code} — ouvrez ${location.origin}/observatoire et choisissez « J'ai un code d'accès ».`))}" target="_blank" rel="noopener">WhatsApp</a> ` : ''}<button class="b-sm" data-ed="${r.id}">Modifier</button>${r.origine && name !== 'produits' ? '' : ` <button class="b-sm b-d" data-del="${r.id}">✕</button>`}</td></tr>`).join('') || `<tr><td colspan="9" class="mu">Rien pour l'instant</td></tr>`}</table></div>`;
     if ($('#add')) $('#add').onclick = () => editDialog(name, {});
     v.querySelectorAll('[data-ed]').forEach((b) => b.onclick = () => editDialog(name, rows.find((r) => r.id == b.dataset.ed)));
     v.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => { if (confirm('Supprimer ?')) { await api(`/admin/${name}/${b.dataset.del}`, { method: 'DELETE' }); shell(); } });
@@ -632,7 +638,7 @@
         ['paiement_virement', 'Virement : titulaire, banque, IBAN, BIC', 'textarea'], ['paiement_paypal', 'PayPal : adresse ou lien PayPal.me'],
         ['paiement_mvola', 'MVola : numéro et nom du compte'], ['paiement_wakati', 'Wakati : numéro et nom du compte'], ['acompte_pct', 'Acompte demandé (%)']])}
       ${bloc('Espace Data (payant)', 'Prix affiché dans la fenêtre qui s\'ouvre quand un visiteur veut accéder à l\'Espace Data. Les moyens de paiement proposés sont ceux du bloc « Coordonnées de paiement » ci-dessus (PayPal, MVola, Wakati).', [
-        ['espace_data_prix', 'Prix d\'accès (ex. 10 € ou 5 000 KMF)']])}
+        ['espace_data_prix', 'Prix d\'accès (ex. 10 € ou 5 000 KMF)'], ['espace_data_duree', 'Durée d\'un accès validé, en jours (ex. 365 ; vide = sans limite)']])}
       ${bloc('Fonds d\'action environnementale', 'Calculé à partir des contributions des réservations payées. Ajustement : dons ou dépenses saisis à la main (négatif pour une dépense).', [
         ['seuil_action', 'Palier déclenchant une action (€)'], ['fonds_ajustement', 'Ajustement manuel (€)']])}
       ${bloc('Textes à compléter du site', '', [

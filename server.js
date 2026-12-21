@@ -28,6 +28,7 @@ const RESOURCES = {
   commandes: ['client', 'telephone', 'email', 'produit', 'detail', 'mode_remise', 'quantite', 'montant', 'statut', 'note'],
   partenaires: ['nom', 'niveau', 'description', 'description_en', 'logo', 'lien', 'ordre', 'publie'],
   photos: ['fichier', 'legende', 'legende_en', 'ordre', 'publie'],
+  acces_data: ['nom', 'telephone', 'email', 'moyen', 'reference', 'montant', 'statut', 'expire_le', 'langue', 'note'],
   journal: [],
 };
 const LECTURE_SEULE = new Set(['journal']); // pas de suppression
@@ -36,7 +37,10 @@ const RES_STATUS = ['nouvelle', 'confirmée', 'acompte payé', 'payée', 'termin
 const STATUTS_PAYES = "('acompte payé','payée','terminée')";
 const SETTINGS_AUTORISES = new Set(['whatsapp', 'email', 'delai_reponse', 'paiement_virement', 'paiement_paypal', 'paiement_mvola', 'paiement_wakati',
   'acompte_pct', 'seuil_action', 'fonds_ajustement', 'tarif_agenda_evenement', 'tarif_agenda_semaine', 'tarif_datapro_rapport', 'tarif_datapro_abonnement',
-  'assurance_contrat', 'alerte_niveau', 'alerte_message', 'alerte_date', 'alerte_source', 'mesure_outil', 'mesure_id', 'notif_email', 'site_url', 'lien_instagram', 'lien_facebook', 'envoi_auto_bon', 'style_site', 'espace_data_prix']);
+  'assurance_contrat', 'alerte_niveau', 'alerte_message', 'alerte_date', 'alerte_source', 'mesure_outil', 'mesure_id', 'notif_email', 'site_url', 'lien_instagram', 'lien_facebook', 'envoi_auto_bon', 'style_site', 'espace_data_prix', 'espace_data_duree']);
+// Espace Data : pages réservées aux visiteurs dont le paiement a été validé dans le back office
+const PAGES_DATA = new Set(['observatoire.html', 'en/gps-tracks.html']);
+const ACCES_STATUTS = ['en attente', 'validé', 'refusé', 'révoqué'];
 // Pages dont le texte contient des prix calculés à partir des tarifs (à relire après un changement de tarif)
 const PAGES_PRIX = ['index.html', 'formules.html', 'reservation.html', 'cgv.html', 'impact.html', 'en/index.html', 'en/tours.html', 'en/book.html', 'en/terms.html', 'en/preserve.html', 'assets/data/connaissance-fr.json', 'assets/data/connaissance-en.json'];
 
@@ -345,6 +349,100 @@ init().then((db) => {
     res.json(u);
   });
 
+  // ---------- Espace Data : accès payant, ouvert seulement après validation du paiement ----------
+  // Le visiteur paie, envoie sa demande ; l'équipe vérifie le paiement et passe la demande à « validé » dans le back office.
+  // Un code personnel est alors créé (et envoyé par e-mail si possible). Saisi sur le site, il ouvre l'Espace Data
+  // sur cet appareil (cookie signé). « révoqué », « refusé » ou date d'expiration dépassée : l'accès se ferme aussitôt.
+  let secretData = settings().data_secret;
+  if (!/^[a-f0-9]{64}$/.test(secretData || '')) {
+    secretData = crypto.randomBytes(32).toString('hex');
+    db.run('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)', ['data_secret', secretData]);
+  }
+  const signatureData = (ligne) => crypto.createHmac('sha256', secretData).update(`${ligne.id}:${ligne.code}`).digest('hex').slice(0, 40);
+  const aujourdhuiISO = () => new Date().toISOString().slice(0, 10);
+  const accesOuvert = (l) => !!(l && l.code && l.statut === 'validé' && (!l.expire_le || l.expire_le >= aujourdhuiISO()));
+  function accesData(req) {
+    const brut = cookies(req).k360data;
+    const m = /^(\d+)\.([a-f0-9]{40})$/.exec(brut || '');
+    if (!m) return null;
+    const l = db.get('SELECT * FROM acces_data WHERE id=?', [Number(m[1])]);
+    if (!accesOuvert(l)) return null;
+    const attendu = Buffer.from(signatureData(l)), recu = Buffer.from(m[2]);
+    return attendu.length === recu.length && crypto.timingSafeEqual(attendu, recu) ? l : null;
+  }
+  // Code lisible, sans caractères ambigus (0/O, 1/I/L) : K360-7HQ4-MX2P
+  function nouveauCodeData() {
+    const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    for (;;) {
+      const bloc = () => Array.from({ length: 4 }, () => A[crypto.randomInt(A.length)]).join('');
+      const code = `K360-${bloc()}-${bloc()}`;
+      if (!db.get('SELECT 1 x FROM acces_data WHERE code=?', [code])) return code;
+    }
+  }
+  async function envoyerCodeData(l) {
+    const noter = (info) => { db.run('UPDATE acces_data SET code_envoye_info=? WHERE id=?', [info, l.id]); return info; };
+    if (!l.email) return noter('Pas d\'e-mail : envoyer le code par WhatsApp');
+    if (!transport) return noter('E-mails inactifs : envoyer le code par WhatsApp');
+    const en = l.langue === 'en';
+    const base = (settings().site_url || '').trim().replace(/\/+$/, '');
+    const lien = base ? `${base}${en ? '/en/gps-tracks' : '/observatoire'}` : '';
+    const fin = l.expire_le ? (en ? `Valid until ${l.expire_le}.` : `Valable jusqu'au ${l.expire_le}.`) : '';
+    try {
+      await transport.sendMail({
+        from: expediteur(), to: l.email,
+        subject: en ? 'Your Karthala360 Data space access code' : 'Votre code d\'accès à l\'Espace Data Karthala360',
+        text: (en
+          ? [`Hello ${l.nom},`, '', 'Your payment has been confirmed. Here is your personal access code to the Karthala360 Data space:', '', `    ${l.code}`, '',
+            `Open ${lien || 'the Data space page'}, choose « I have an access code » and enter it. ${fin}`, '', 'Discovermores — Karthala360']
+          : [`Bonjour ${l.nom},`, '', 'Votre paiement est validé. Voici votre code d\'accès personnel à l\'Espace Data Karthala360 :', '', `    ${l.code}`, '',
+            `Ouvrez ${lien || 'la page Espace Data'}, choisissez « J'ai un code d'accès » et saisissez-le. ${fin}`, '', 'Discovermores — Karthala360']).join('\n'),
+      });
+      return noter(`Envoyé à ${l.email} le ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`);
+    } catch (e) {
+      console.error('Code Espace Data non envoyé :', e.message);
+      return noter(`Échec de l'envoi : ${String(e.message).slice(0, 120)}`);
+    }
+  }
+  // Après chaque enregistrement dans le back office : une demande passée à « validé » reçoit son code et sa date de fin
+  async function activerAccesData(l) {
+    if (!l || l.statut !== 'validé' || l.code) return l;
+    const duree = Number(settings().espace_data_duree);
+    const fin = l.expire_le || (duree > 0 ? new Date(Date.now() + duree * 864e5).toISOString().slice(0, 10) : null);
+    db.run('UPDATE acces_data SET code=?, valide_le=?, expire_le=? WHERE id=?', [nouveauCodeData(), new Date().toISOString().slice(0, 16).replace('T', ' '), fin, l.id]);
+    const ligne = db.get('SELECT * FROM acces_data WHERE id=?', [l.id]);
+    await envoyerCodeData(ligne);
+    return db.get('SELECT * FROM acces_data WHERE id=?', [l.id]);
+  }
+
+  // Demande d'accès envoyée depuis la fenêtre de paiement du site : enregistrée « en attente », rien n'est ouvert
+  app.post('/api/data/demande', (req, res) => {
+    const b = req.body || {};
+    if (b.site_web) return res.json({ ok: true }); // pot de miel anti-robots
+    if (securite.depasse(`data-demande:${req.ip}`, 5, 10 * 60e3)) return res.status(429).json({ ok: false, erreur: 'Trop d\'envois depuis cette connexion. Réessayez plus tard ou écrivez-nous sur WhatsApp.' });
+    const d = { nom: clean(b.nom, 120), telephone: clean(b.telephone, 40), email: clean(b.email, 160).toLowerCase(), moyen: clean(b.moyen, 40), reference: clean(b.reference, 120), langue: b.langue === 'en' ? 'en' : 'fr' };
+    if (!d.nom) return res.status(400).json({ ok: false, erreur: 'Nom obligatoire' });
+    if (!d.telephone && !d.email) return res.status(400).json({ ok: false, erreur: 'Indiquez un numéro WhatsApp ou un e-mail pour recevoir votre code' });
+    if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) return res.status(400).json({ ok: false, erreur: 'Adresse e-mail invalide' });
+    if (d.telephone && d.telephone.replace(/\D/g, '').length < 7) return res.status(400).json({ ok: false, erreur: 'Numéro de téléphone invalide' });
+    const r = db.run('INSERT INTO acces_data (nom,telephone,email,moyen,reference,montant,langue) VALUES (?,?,?,?,?,?,?)',
+      [d.nom, d.telephone, d.email, d.moyen, d.reference, settings().espace_data_prix || '', d.langue]);
+    notifier('Espace Data : paiement à vérifier', `${d.nom} (${d.telephone} ${d.email})\nMoyen : ${d.moyen || '—'} · Référence : ${d.reference || '—'}\n\nVérifiez le paiement, puis passez la demande à « validé » dans le back office (Espace Data — accès) : le code d'accès est alors créé.`);
+    res.json({ ok: true, id: String(r.id) });
+  });
+  // Code d'accès saisi sur le site : ouvre l'Espace Data sur cet appareil si le paiement a été validé
+  app.post('/api/data/code', (req, res) => {
+    if (securite.depasse(`data-code:${req.ip}`, 10, 15 * 60e3)) return res.status(429).json({ ok: false, erreur: 'Trop d\'essais. Réessayez dans 15 minutes.' });
+    const code = clean((req.body || {}).code, 40).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(K360)?([A-Z0-9]{4})([A-Z0-9]{4})$/, 'K360-$2-$3');
+    const l = /^K360-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code) ? db.get('SELECT * FROM acces_data WHERE code=?', [code]) : null;
+    if (!l) return res.status(400).json({ ok: false, erreur: 'Code inconnu. Vérifiez-le, ou attendez la validation de votre paiement par l\'équipe.' });
+    if (l.statut !== 'validé') return res.status(403).json({ ok: false, erreur: 'Ce code n\'est pas (ou plus) actif. Contactez l\'équipe sur WhatsApp.' });
+    if (!accesOuvert(l)) return res.status(403).json({ ok: false, erreur: 'Ce code a expiré. Contactez l\'équipe pour renouveler votre accès.' });
+    const secure = req.secure || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+    const age = l.expire_le ? Math.max(3600, Math.round((Date.parse(l.expire_le + 'T23:59:59Z') - Date.now()) / 1000)) : 365 * 86400;
+    res.setHeader('Set-Cookie', `k360data=${l.id}.${signatureData(l)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${age}${secure}`);
+    res.json({ ok: true });
+  });
+
   // ---------- Endpoint du site (contrat de assets/js/main.js) ----------
   // GET ?action=stats|avis|savoirs|evenements — POST formulaire=… ou action=demander
   function fondsAction() {
@@ -611,9 +709,10 @@ ${contexte ? '\nPassages du site :\n' + contexte : ''}`;
       .replace(/ia:\s*(true|false)/, `ia: ${!!process.env.ANTHROPIC_API_KEY}`)
       .replace(/seuilAction:\s*[\d.]+/, `seuilAction: ${Number(s.seuil_action) || 500}`)
       .replace(/acomptePct:\s*[\d.]+/, `acomptePct: ${Number(s.acompte_pct) || 30}`)
-      .replace(/espaceData:\s*\{[^}]*\},/, `espaceData: ${JSON.stringify({ prix: s.espace_data_prix || '', paypal: s.paiement_paypal || '', mvola: s.paiement_mvola || '', wakati: s.paiement_wakati || '' })},`)
+      .replace(/espaceData:\s*\{[^}]*\},/, `espaceData: ${JSON.stringify({ prix: s.espace_data_prix || '', paypal: s.paiement_paypal || '', mvola: s.paiement_mvola || '', wakati: s.paiement_wakati || '', ok: !!accesData(req) })},`)
       .replace(/formules:\s*\[[\s\S]*\]\s*\n\};?\s*$/, `formules: ${JSON.stringify(liste, null, 2)}\n};\n`);
-    res.type('application/javascript').setHeader('Cache-Control', 'no-cache');
+    // Contenu propre à chaque visiteur (accès à l'Espace Data) : jamais gardé par un cache partagé
+    res.type('application/javascript').setHeader('Cache-Control', 'private, no-cache');
     res.send(js);
   });
 
@@ -646,6 +745,7 @@ ${contexte ? '\nPassages du site :\n' + contexte : ''}`;
       questions_sans_reponse: c("SELECT COUNT(*) n FROM questions WHERE resultats=0 AND ia!='Oui'"),
       sorties_sans_fiche: c("SELECT COUNT(*) n FROM sorties WHERE date<=date('now') AND (decision IS NULL OR decision='') AND statut!='annulée'"),
       commandes_new: c("SELECT COUNT(*) n FROM commandes WHERE statut='à confirmer'"),
+      acces_data_attente: c("SELECT COUNT(*) n FROM acces_data WHERE statut='en attente'"),
       fonds_action: fondsAction(),
       seuil_action: Number(settings().seuil_action) || 500,
       alerte: settings().alerte_niveau,
@@ -948,7 +1048,7 @@ ${contexte ? '\nPassages du site :\n' + contexte : ''}`;
       admin.get(`/${name}`, (req, res) => res.json(db.all(`SELECT * FROM ${name} ORDER BY ${name === 'sorties' ? 'date DESC,' : name === 'formules' || name === 'partenaires' || name === 'photos' ? 'ordre,' : ''} id DESC${name === 'journal' ? ' LIMIT 500' : ''}`)));
     }
     if (cols.length && !SANS_CREATION.has(name)) {
-      admin.post(`/${name}`, (req, res) => {
+      admin.post(`/${name}`, async (req, res) => {
         const b = req.body || {};
         if (name === 'formules') {
           if (!clean(b.nom) || !(num(b.prix) > 0)) return res.status(400).json({ error: 'Nom et prix (supérieur à 0) obligatoires' });
@@ -974,19 +1074,26 @@ ${contexte ? '\nPassages du site :\n' + contexte : ''}`;
           while (db.get('SELECT 1 x FROM produits WHERE code=?', [code])) code = `${base}-${i++}`;
           b.code = code;
         }
+        if (name === 'acces_data') {
+          if (!clean(b.nom)) return res.status(400).json({ error: 'Nom obligatoire' });
+          if (b.statut !== undefined && !ACCES_STATUTS.includes(b.statut)) return res.status(400).json({ error: 'Statut invalide' });
+        }
         if (name === 'sorties' && !b.code && b.date) b.code = codeSortie({ formule: b.formule, date_sortie: b.date, encadrement: 'Discovermores' }) || `SORTIE-${b.date}`;
         const keys = cols.filter((c) => b[c] !== undefined);
         if (!keys.length) return res.status(400).json({ error: 'Aucune donnée' });
         try {
           const r = db.run(`INSERT INTO ${name} (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`, keys.map((k) => valeur(k, b[k])));
-          res.status(201).json(db.get(`SELECT * FROM ${name} WHERE id=?`, [r.id]));
+          let ligne = db.get(`SELECT * FROM ${name} WHERE id=?`, [r.id]);
+          if (name === 'acces_data') ligne = await activerAccesData(ligne);
+          res.status(201).json(ligne);
         } catch (e) { res.status(400).json({ error: /UNIQUE/.test(e.message) ? 'Ce code existe déjà' : e.message }); }
       });
     }
     if (cols.length) {
-      admin.put(`/${name}/:id`, (req, res) => {
+      admin.put(`/${name}/:id`, async (req, res) => {
         const b = req.body || {};
         if (name === 'reservations' && b.status && !RES_STATUS.includes(b.status)) return res.status(400).json({ error: 'Statut invalide' });
+        if (name === 'acces_data' && b.statut !== undefined && !ACCES_STATUTS.includes(b.statut)) return res.status(400).json({ error: 'Statut invalide' });
         if ((name === 'formules' || name === 'produits') && b.prix !== undefined && !(num(b.prix) > 0)) return res.status(400).json({ error: 'Le prix doit être supérieur à 0' });
         if (name === 'produits' || name === 'formules') { delete b.code; delete b.sigle; } // identifiants (page, codes de sortie) : ne changent jamais
         const keys = cols.filter((c) => b[c] !== undefined);
@@ -1019,6 +1126,7 @@ ${contexte ? '\nPassages du site :\n' + contexte : ''}`;
             const st = statutPaiement(ligne);
             if (st !== ligne.status) { db.run('UPDATE reservations SET status=? WHERE id=?', [st, ligne.id]); ligne = { ...ligne, status: st }; }
           }
+          if (name === 'acces_data') ligne = await activerAccesData(ligne);
           res.json(ligne);
         } catch (e) { res.status(400).json({ error: e.message }); }
       });
@@ -1085,6 +1193,21 @@ ${contexte ? '\nPassages du site :\n' + contexte : ''}`;
     res.send(html);
   }
 
+  // Espace Data sans accès : même en-tête et pied de page, contenu remplacé par l'explication et les boutons d'accès
+  function pageDataVerrouillee(rel, base) {
+    const en = rel.startsWith('en/');
+    const t = (fr, ang) => (en ? ang : fr);
+    const bloc = `<main id="contenu"><section class="section k-data-verrou"><div class="conteneur" style="max-width:720px;margin:0 auto;padding:56px 20px;text-align:center">
+<h1>${t('Espace Data Karthala360', 'Karthala360 Data space')}</h1>
+<p class="intro">${t('L’accès est réservé : il s’ouvre après la validation de votre paiement par l’équipe Karthala360. Vous recevez alors un code d’accès personnel.', 'Access is reserved: it opens once the Karthala360 team has confirmed your payment. You then receive a personal access code.')}</p>
+<p><button type="button" class="bouton k-data-ouvrir">${t('Payer et demander l’accès', 'Pay and request access')}</button></p>
+<p><button type="button" class="bouton secondaire k-data-ouvrir" data-code>${t('J’ai un code d’accès', 'I have an access code')}</button></p>
+</div></section></main>`;
+    return rendu.page(rel, base)
+      .replace(/<main[\s\S]*<\/main>/i, bloc)
+      .replace(/<head>/i, '<head><meta name="robots" content="noindex">');
+  }
+
   // Page d'aperçu « en avant-première » (ancienne page d'accueil) : gardée sur /apercu
   app.get('/apercu', (req, res) => envoyerPage(req, res, rendu.apercu(baseDe(req))));
 
@@ -1112,6 +1235,8 @@ ${contexte ? '\nPassages du site :\n' + contexte : ''}`;
     rel = path.relative(SITE, fichier).split(path.sep).join('/');
     const base = baseDe(req);
     if (rel === 'qr-codes.html') await rendu.preparerQR(base);
+    // Espace Data : sans paiement validé, la page est envoyée sans ses données (contenu remplacé par l'accès réservé)
+    if (PAGES_DATA.has(rel) && !accesData(req)) return envoyerPage(req, res, pageDataVerrouillee(rel, base));
     if (rel.endsWith('.html')) return envoyerPage(req, res, rendu.page(rel, base));
     if (/^assets\/data\/connaissance-(fr|en)\.json$/.test(rel)) return res.type('json').setHeader('Cache-Control', 'no-cache').send(rendu.connaissance(rel, base));
     next();
