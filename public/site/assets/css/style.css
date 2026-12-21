@@ -1017,12 +1017,12 @@ html[lang="en"] .est-carte::after{content:"Estimate"}
 .k269-fermer{flex:none;width:2.2rem;height:2.2rem;border-radius:50%;border:1px solid var(--trait-sombre);background:none;color:#D5DCD7;font-size:1.3rem;line-height:1;cursor:pointer}
 .k269-fermer:hover{border-color:var(--neon);color:var(--neon)}
 .k269-note-bulle{margin:0;padding:0 .8rem .6rem;font-size:.7rem;color:#8A958C;background:rgba(0,0,0,.15)}
-body:has(.k269-flottant) .une-flottante{bottom:5.6rem}
+body:has(.k269-flottant) .une-flottante{bottom:9rem}
 @media (max-width:700px){
   .k269-flottant{right:.7rem;bottom:calc(4.9rem + env(safe-area-inset-bottom))}
   .k269-lanceur{padding:.35rem}
   .k269-lanceur-texte{display:none}
-  body:has(.k269-flottant) .une-flottante{bottom:calc(8.9rem + env(safe-area-inset-bottom))}
+  body:has(.k269-flottant) .une-flottante{bottom:calc(10.5rem + env(safe-area-inset-bottom))}
   .k269-panneau{position:fixed;left:.5rem;right:.5rem;top:calc(.5rem + env(safe-area-inset-top));bottom:calc(8.7rem + env(safe-area-inset-bottom));width:auto;height:auto}
 }
 @media print{.k269-flottant{display:none!important}}
