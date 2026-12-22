@@ -147,6 +147,13 @@ CREATE TABLE IF NOT EXISTS photos (
   fichier TEXT NOT NULL, legende TEXT, legende_en TEXT, ordre INTEGER DEFAULT 0, publie INTEGER DEFAULT 1,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+-- Images de fond gérées dans le back office : photo du haut (diaporama de l'accueil, bandeau des autres pages)
+-- ou photo pâle derrière les sections (« fond »). Sans image ici, la page garde ses photos d'origine.
+CREATE TABLE IF NOT EXISTS fonds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  page TEXT NOT NULL, zone TEXT NOT NULL DEFAULT 'haut', fichier TEXT NOT NULL,
+  ordre INTEGER DEFAULT 0, publie INTEGER DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 -- Espace Data : demandes d'accès payant, ouvertes seulement après validation du paiement par l'équipe
 CREATE TABLE IF NOT EXISTS acces_data (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

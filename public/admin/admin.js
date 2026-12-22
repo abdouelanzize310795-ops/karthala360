@@ -60,6 +60,10 @@
     photos: { title: 'Galerie — photos ajoutées', cols: ['fichier', 'legende', 'ordre', 'publie'], fields: [
       ['fichier', 'Photo', 'image'], ['legende', 'Légende FR'], ['legende_en', 'Légende EN'], ['ordre', 'Ordre', 'number'], ['publie', 'Affichée sur le site', 'bool']] },
   };
+  CRUD.fonds = { title: 'Images de fond', cols: ['fichier', 'page', 'zone', 'ordre', 'publie'], fields: [
+    ['fichier', 'Photo (paysage, 1600 px de large conseillés)', 'image'], ['page', 'Page', []],
+    ['zone', 'Emplacement', [['haut', 'Photo du haut de la page (sur l\'accueil : diaporama)'], ['fond', 'Photo pâle derrière les sections']]],
+    ['ordre', 'Ordre (diaporama de l\'accueil)', 'number'], ['publie', 'Affichée sur le site', 'bool']] };
   CRUD.acces_data = { title: 'Espace Data — accès', cols: ['created_at', 'nom', 'telephone', 'moyen', 'reference', 'statut', 'code', 'expire_le', 'code_envoye_info'], fields: [
     ['nom', 'Nom'], ['telephone', 'Téléphone / WhatsApp'], ['email', 'E-mail (le code y est envoyé à la validation)'],
     ['moyen', 'Moyen de paiement', ['MVola', 'Wakati', 'PayPal', 'Virement', 'Espèces', 'Autre']], ['reference', 'Référence de la transaction'], ['montant', 'Montant payé'],
@@ -71,7 +75,7 @@
     ['—', 'Pilotage'], ['dashboard', 'Tableau de bord'], ['rapports', 'Rapports'],
     ['—', 'Activité'], ['reservations', 'Réservations'], ['sorties', 'Sorties & fiches guide'], ['commandes', 'Commandes boutique'], ['acces_data', 'Espace Data — accès'],
     ['—', 'Reçu du site'], ...Object.entries(FORMS).map(([k, l]) => ['f-' + k, l]), ['questions', 'Questions à K269'],
-    ['—', 'Contenus du site'], ['tarifs', 'Tarifs des formules'], ['produits', 'Boutique — produits'], ['evenements'], ['avis'], ['savoirs'], ['partenaires'], ['photos', 'Galerie'],
+    ['—', 'Contenus du site'], ['tarifs', 'Tarifs des formules'], ['produits', 'Boutique — produits'], ['evenements'], ['avis'], ['savoirs'], ['partenaires'], ['photos', 'Galerie'], ['fonds', 'Images de fond'],
     ['—', 'Réglages'], ['liens', 'Liens du site'], ['settings', 'Paramètres & paiements'], ['users', 'Utilisateurs'], ['journal', 'Journal d\'activité'],
   ];
 
@@ -488,6 +492,11 @@
   // ---------- Listes génériques ----------
   async function crud(v, name) {
     const def = CRUD[name];
+    // Images de fond : la liste des pages vient du serveur (pages qui ont une photo de fond)
+    if (name === 'fonds' && !def.fields[1][2].length) {
+      const pages = await api('/admin/fonds/pages');
+      def.fields[1][2] = pages.map((x) => [x.page, x.page === 'index.html' ? 'Accueil' : `${x.titre} (${x.page.replace(/\.html$/, '')})`]);
+    }
     const rows = await api('/admin/' + name);
     const cell = (r, c) => {
       const f = def.fields.find((x) => x[0] === c); const val = r[c];
@@ -505,6 +514,7 @@
       commandes: 'Les commandes passées avec le panier du site arrivent ici avec leur référence (B…). Celles reçues sur WhatsApp peuvent être ajoutées à la main. Une commande annulée remet ses articles en stock.',
       partenaires: 'Rubrique « Avec le soutien de » : logos du pied de page, sur toutes les pages. Les deux autres rubriques remplacent les emplacements vides de la page Partenaires et de la section « Ils nous font confiance » de l’accueil. Logo conseillé : PNG ou SVG sur fond transparent ou blanc.',
       photos: 'Les photos publiées apparaissent en tête de la galerie, dans une rubrique « Dernières photos ».',
+      fonds: 'Ajoutez ici les photos de fond du site ; elles servent aux pages françaises et anglaises. Accueil + « Photo du haut » : chaque photo ajoutée entre dans le diaporama (ordre croissant) et remplace les photos d\'origine. Autres pages : la première photo publiée remplace le bandeau du haut. « Photo pâle » : l\'image estompée derrière certaines sections. Décochez « Affichée » ou supprimez la ligne pour revenir aux photos d\'origine.',
       acces_data: 'L\'Espace Data reste fermé tant qu\'un paiement n\'est pas validé ici. Les demandes envoyées depuis la fenêtre de paiement du site arrivent « en attente ». Vérifiez le paiement (MVola, Wakati, PayPal…), puis passez la demande à « validé » : un code d\'accès est créé et envoyé par e-mail si le client en a donné un ; sinon, envoyez-le avec le bouton WhatsApp. « Révoqué » ou « refusé » ferme l\'accès aussitôt. Un paiement reçu sur WhatsApp peut être ajouté à la main.',
     }[name];
     const titre = (c) => (c === 'created_at' ? 'Date' : c === 'confirmation_info' ? 'E-mail au client' : c === 'code' ? 'Code d\'accès' : c === 'code_envoye_info' ? 'Envoi du code' : c === 'expire_le' ? 'Fin de l\'accès' : c === 'nom' && name === 'produits' ? 'Nom' : def.fields.find((f) => f[0] === c)?.[1] || c);
@@ -552,7 +562,7 @@
         else if (type === 'number') body[k] = f[k].value === '' ? null : Number(f[k].value);
         else body[k] = f[k].value;
       }
-      if (name === 'photos' && !body.fichier) throw new Error('Choisissez une photo');
+      if ((name === 'photos' || name === 'fonds') && !body.fichier) throw new Error('Choisissez une photo');
       if (name === 'sorties' && !body.date) throw new Error('La date est obligatoire');
       await api(`/admin/${name}${row.id ? '/' + row.id : ''}`, { method: row.id ? 'PUT' : 'POST', body });
       toast('Enregistré'); shell();

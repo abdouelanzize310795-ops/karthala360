@@ -477,6 +477,43 @@ function creer(SITE, db) {
   }
 
   // Page HTML du site, réglages appliqués ; base = adresse publique du site (https://domaine)
+  // ---------- Images de fond gérées dans le back office ----------
+  // Pages françaises → page anglaise correspondante (lien hreflang de chaque page) ; la même photo sert aux deux langues.
+  const versAnglais = {}, versFrancais = {};
+  const pagesAvecFond = [];
+  for (const f of fs.readdirSync(SITE).filter((x) => x.endsWith('.html')).sort()) {
+    const h = fs.readFileSync(path.join(SITE, f), 'utf8');
+    const m = /hreflang="en" href="[^"]*?\/(en\/[^"]*)"/.exec(h);
+    if (m) { const en = m[1].endsWith('/') ? m[1] + 'index.html' : m[1]; versAnglais[f] = en; versFrancais[en] = f; }
+    const titre = ((/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(h) || [])[1] || f).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    const haut = f === 'index.html' ? true : /<section class="bandeau-page/.test(h);
+    const fond = /fond-photo[^>]*--fond:url\(/.test(h);
+    if (haut || fond) pagesAvecFond.push({ page: f, titre: f === 'index.html' ? 'Accueil' : titre, haut, fond });
+  }
+  // Accueil d'abord, puis les pages par titre ; les pages techniques (QR code, 404) ne sont pas proposées
+  const pagesFondsListe = pagesAvecFond.filter((x) => !['404.html', 'qr-codes.html'].includes(x.page))
+    .sort((a, b) => (a.page === 'index.html' ? -1 : b.page === 'index.html' ? 1 : a.titre.localeCompare(b.titre, 'fr')));
+  const pagesFonds = () => pagesFondsListe;
+  const urlFond = (f) => (/^https?:\/\/|^\//.test(f) ? f : '/uploads/' + path.basename(f)).replace(/['"()\\\s<>]/g, '');
+  function fonds(html, rel) {
+    const cle = rel.startsWith('en/') ? versFrancais[rel] : rel;
+    if (!cle) return html;
+    const lignes = (zone) => db.all('SELECT fichier FROM fonds WHERE page=? AND zone=? AND publie=1 ORDER BY ordre, id', [cle, zone]).map((r) => urlFond(r.fichier)).filter(Boolean);
+    const haut = lignes('haut');
+    if (haut.length && cle === 'index.html') {
+      // Accueil : les photos ajoutées remplacent le diaporama (la première s'affiche tout de suite, les autres en fondu)
+      html = html.replace(/(<section class="heros"[^>]*?)\sstyle="background-image:url\([^)]*\)"/, `$1 style="background-image:url('${haut[0]}')"`)
+        .replace(/(<div class="heros-diapo"[^>]*data-diaporama>)[\s\S]*?(<\/div>)/, (m, debut, fin) => debut + haut.map((u, i) => (i === 0
+          ? `<span class="actif" style="background-image:url('${u}')"></span>` : `<span data-diapo="${u}" data-diapo-mobile="${u}"></span>`)).join('') + fin);
+    } else if (haut.length) {
+      // Autres pages : photo du bandeau du haut (ajoutée aussi aux pages qui n'en avaient pas)
+      html = html.replace(/<section class="bandeau-page([^"]*)"(?:\sstyle="[^"]*")?>/, (m, cls) => `<section class="bandeau-page${cls.replace(/\s*sans-photo/, '')}" style="background-image:url('${haut[0]}')">`);
+    }
+    const fond = lignes('fond');
+    if (fond.length) html = html.replace(/--fond:url\('[^']*'\)/g, `--fond:url('${fond[0]}')`);
+    return html;
+  }
+
   function page(rel, base) {
     const s = Object.fromEntries(db.all('SELECT key,value FROM settings').map((r) => [r.key, r.value]));
     const en = rel.startsWith('en/');
@@ -502,6 +539,7 @@ function creer(SITE, db) {
     html = formulesDesFormulaires(html, rel, en);
     html = tableauPrix(html, rel, en);
     if (rel === 'index.html' || rel === 'en/index.html') html = prixCartes(html, en);
+    html = fonds(html, rel);
     html = avisAccueil(html, en);
     html = soutiens(html, en);
     if (rel === 'index.html' || rel === 'en/index.html') html = logosAccueil(html, en);
@@ -555,7 +593,7 @@ function creer(SITE, db) {
     return sansHtml(source(rel).split('\\.html/.test').join('(?:\\.html)?/.test'));
   }
 
-  return { page, apercu, script, sansHtml, connaissance, planDuSite, robots, preparerQR, lienEnregistrement, A_COMPLETER };
+  return { page, apercu, script, sansHtml, connaissance, planDuSite, robots, preparerQR, lienEnregistrement, A_COMPLETER, pagesFonds };
 }
 
 module.exports = { creer };
