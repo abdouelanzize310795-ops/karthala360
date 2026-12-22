@@ -18,7 +18,7 @@ html.clarte:not([data-theme="nuit"]){
   --trait:#D6DAD3;
   --accent-texte:#1E6B3A;
 }
-.clarte body{font-size:1.0625rem;line-height:1.6}
+.clarte body{font-size:1.0625rem;line-height:1.5}
 .clarte h1,.clarte h2,.clarte h3{font-stretch:82%;letter-spacing:-.005em;line-height:1.05}
 .clarte h1{font-weight:800}
 .clarte h2{font-weight:750}
