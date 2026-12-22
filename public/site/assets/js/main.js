@@ -1206,9 +1206,63 @@
         image.addEventListener("load", ajusterImageUne);
         flottante.insertBefore(image, flottante.firstChild);
       }
+      // Surtitre : activité mise à la une, ou simple activité de l’agenda (défilement)
+      var surtitre = flottante.querySelector(".une-surtitre");
+      if (surtitre) surtitre.textContent = e.a_la_une ? T("Activités à la une", "Featured activities") : T("Prochainement à l’agenda", "Coming up in the calendar");
       var badge = flottante.querySelector(".evt-badge");
       if (badge) badge.remove();
       if (e.type === "partenaire") flottante.querySelector(".une-surtitre").insertAdjacentHTML("beforeend", " <span class='evt-badge partenaire'>" + T("Partenaire", "Partner") + "</span>");
+    };
+
+    // Défilement de la carte flottante : une activité toutes les 6 secondes, points pour choisir,
+    // pause au survol ; fermée par ×, elle ne revient que si la liste des activités change.
+    var defilerFlottante = function (liste) {
+      if (!flottante || !liste.length) return;
+      var ids = liste.map(function (e) { return e.id; }).join(",");
+      var finMax = liste.map(function (e) { return e.fin || e.debut; }).sort().pop();
+      var index = 0, minuterie = null, enPause = false;
+      var calme = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var points = flottante.querySelector(".une-points");
+      if (points) points.remove();
+      var afficher = function (i) {
+        index = (i + liste.length) % liste.length;
+        majFlottante(liste[index]);
+        flottante.setAttribute("data-evt-id", ids);
+        flottante.setAttribute("data-evt-fin", finMax);
+        if (points) points.querySelectorAll("button").forEach(function (b, n) { b.setAttribute("aria-current", n === index ? "true" : "false"); });
+        if (!flottante.hidden) ajusterImageUne();
+      };
+      var changer = function (i) {
+        if (calme) return afficher(i);
+        flottante.classList.add("une-sortie");
+        setTimeout(function () {
+          afficher(i);
+          flottante.classList.remove("une-sortie");
+          flottante.classList.add("une-entree");
+          requestAnimationFrame(function () { requestAnimationFrame(function () { flottante.classList.remove("une-entree"); }); });
+        }, 260);
+      };
+      var relancer = function () {
+        clearInterval(minuterie);
+        if (liste.length > 1 && !enPause && !calme) minuterie = setInterval(function () { if (!flottante.hidden) changer(index + 1); }, 6000);
+      };
+      if (liste.length > 1) {
+        points = document.createElement("div");
+        points.className = "une-points";
+        points.setAttribute("aria-label", T("Choisir une activité", "Choose an activity"));
+        points.innerHTML = liste.map(function (e, n) { return "<button type='button' aria-label='" + T("Activité ", "Activity ") + (n + 1) + "/" + liste.length + "'></button>"; }).join("");
+        points.addEventListener("click", function (ev) {
+          var b = ev.target.closest("button"); if (!b) return;
+          changer(Array.prototype.indexOf.call(points.children, b)); relancer();
+        });
+        flottante.appendChild(points);
+        flottante.addEventListener("mouseenter", function () { enPause = true; relancer(); });
+        flottante.addEventListener("mouseleave", function () { enPause = false; relancer(); });
+        flottante.addEventListener("focusin", function () { enPause = true; relancer(); });
+        flottante.addEventListener("focusout", function () { enPause = false; relancer(); });
+      }
+      afficher(0);
+      relancer();
     };
 
     // Bandeau d’une ligne sous le premier écran (téléphone) : titre, dates courtes et prix s’il est renseigné
@@ -1243,7 +1297,11 @@
         .then(function (d) {
           if (!d || !d.ok || !d.evenements || !d.evenements.length) return;
           var premiere = d.evenements.filter(function (e) { return e.a_la_une; })[0];
-          if (premiere) { majFlottante(premiere); montrerFlottante(); majBandeau(premiere); }
+          // Carte flottante : les activités à la une d’abord, puis les prochaines de l’agenda (6 au plus), qui défilent
+          var aVenir = d.evenements.filter(function (e) { return (e.fin || e.debut) >= jourIso; });
+          var defile = aVenir.filter(function (e) { return e.a_la_une; }).concat(aVenir.filter(function (e) { return !e.a_la_une; })).slice(0, 6);
+          if (defile.length) { defilerFlottante(defile); montrerFlottante(); }
+          if (premiere) majBandeau(premiere);
           zonesEvt.forEach(function (zone) {
             var liste = zone.querySelector("[data-evts]");
             if (!liste) return;
