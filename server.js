@@ -28,6 +28,7 @@ const RESOURCES = {
   commandes: ['client', 'telephone', 'email', 'produit', 'detail', 'mode_remise', 'quantite', 'montant', 'statut', 'note'],
   partenaires: ['nom', 'niveau', 'description', 'description_en', 'logo', 'lien', 'ordre', 'publie'],
   photos: ['fichier', 'legende', 'legende_en', 'ordre', 'publie'],
+  fonds: ['page', 'zone', 'fichier', 'ordre', 'publie'],
   acces_data: ['nom', 'telephone', 'email', 'moyen', 'reference', 'montant', 'statut', 'expire_le', 'langue', 'note'],
   journal: [],
 };
@@ -795,6 +796,8 @@ ${contexte ? '\nPassages du site :\n' + contexte : ''}`;
     });
   });
   admin.get('/tarifs/pages', (req, res) => res.json(PAGES_PRIX));
+  // Pages dont la photo de fond peut être changée (Images de fond)
+  admin.get('/fonds/pages', (req, res) => res.json(rendu.pagesFonds()));
 
   // ---------- Fiches participants en PDF ----------
   const fichePdf = (r) => ({ id: r.id, recu_le: r.created_at, data: JSON.parse(r.data) });
@@ -1045,7 +1048,7 @@ ${contexte ? '\nPassages du site :\n' + contexte : ''}`;
   // CRUD générique
   for (const [name, cols] of Object.entries(RESOURCES)) {
     if (!['reservations', 'soumissions'].includes(name)) {
-      admin.get(`/${name}`, (req, res) => res.json(db.all(`SELECT * FROM ${name} ORDER BY ${name === 'sorties' ? 'date DESC,' : name === 'formules' || name === 'partenaires' || name === 'photos' ? 'ordre,' : ''} id DESC${name === 'journal' ? ' LIMIT 500' : ''}`)));
+      admin.get(`/${name}`, (req, res) => res.json(db.all(`SELECT * FROM ${name} ORDER BY ${name === 'sorties' ? 'date DESC,' : name === 'fonds' ? 'page, zone, ordre,' : name === 'formules' || name === 'partenaires' || name === 'photos' ? 'ordre,' : ''} id DESC${name === 'journal' ? ' LIMIT 500' : ''}`)));
     }
     if (cols.length && !SANS_CREATION.has(name)) {
       admin.post(`/${name}`, async (req, res) => {
@@ -1074,6 +1077,12 @@ ${contexte ? '\nPassages du site :\n' + contexte : ''}`;
           while (db.get('SELECT 1 x FROM produits WHERE code=?', [code])) code = `${base}-${i++}`;
           b.code = code;
         }
+        if (name === 'fonds') {
+          if (!rendu.pagesFonds().some((x) => x.page === b.page)) return res.status(400).json({ error: 'Page inconnue' });
+          if (!['haut', 'fond'].includes(b.zone)) b.zone = 'haut';
+          if (!clean(b.fichier)) return res.status(400).json({ error: 'Choisissez une photo' });
+          if (b.publie === undefined) b.publie = 1;
+        }
         if (name === 'acces_data') {
           if (!clean(b.nom)) return res.status(400).json({ error: 'Nom obligatoire' });
           if (b.statut !== undefined && !ACCES_STATUTS.includes(b.statut)) return res.status(400).json({ error: 'Statut invalide' });
@@ -1094,6 +1103,9 @@ ${contexte ? '\nPassages du site :\n' + contexte : ''}`;
         const b = req.body || {};
         if (name === 'reservations' && b.status && !RES_STATUS.includes(b.status)) return res.status(400).json({ error: 'Statut invalide' });
         if (name === 'acces_data' && b.statut !== undefined && !ACCES_STATUTS.includes(b.statut)) return res.status(400).json({ error: 'Statut invalide' });
+        if (name === 'fonds' && b.page !== undefined && !rendu.pagesFonds().some((x) => x.page === b.page)) return res.status(400).json({ error: 'Page inconnue' });
+        if (name === 'fonds' && b.zone !== undefined && !['haut', 'fond'].includes(b.zone)) return res.status(400).json({ error: 'Emplacement inconnu' });
+        if (name === 'fonds' && b.fichier !== undefined && !clean(b.fichier)) return res.status(400).json({ error: 'Choisissez une photo' });
         if ((name === 'formules' || name === 'produits') && b.prix !== undefined && !(num(b.prix) > 0)) return res.status(400).json({ error: 'Le prix doit être supérieur à 0' });
         if (name === 'produits' || name === 'formules') { delete b.code; delete b.sigle; } // identifiants (page, codes de sortie) : ne changent jamais
         const keys = cols.filter((c) => b[c] !== undefined);
@@ -1136,8 +1148,8 @@ ${contexte ? '\nPassages du site :\n' + contexte : ''}`;
         if (name === 'formules' && db.get('SELECT origine FROM formules WHERE id=?', [req.params.id])?.origine) {
           return res.status(400).json({ error: "Formule d'origine du site : elle ne peut pas être supprimée, mais vous pouvez la désactiver (case « Active »)." });
         }
-        if (name === 'photos') {
-          const p = db.get('SELECT fichier FROM photos WHERE id=?', [req.params.id]);
+        if (name === 'photos' || name === 'fonds') {
+          const p = db.get(`SELECT fichier FROM ${name} WHERE id=?`, [req.params.id]);
           if (p) fs.rmSync(path.join(UPLOADS, path.basename(p.fichier)), { force: true });
         }
         db.run(`DELETE FROM ${name} WHERE id=?`, [req.params.id]);
